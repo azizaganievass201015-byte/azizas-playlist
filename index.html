@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoundWave — Музыка</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #ffe5ec;
+      color: #2b1924;
+    }
+    h1, h2 {
+      margin: 0 0 14px 0;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 10px 16px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1px solid #d48ba3;
+      background: #ffffff;
+      color: #2b1924;
+      cursor: pointer;
+    }
+    button.active {
+      background: #ff69b4;
+      color: #ffffff;
+      border-color: #ff69b4;
+      font-weight: bold;
+    }
+    .play-btn {
+      background: #ff69b4;
+      color: #ffffff;
+      border: none;
+      font-weight: bold;
+    }
+    .tracks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #fff8fa;
+      border: 1px solid #e5b3c4;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .title {
+      font-weight: bold;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    .artist {
+      font-size: 14px;
+      color: #6d4c5e;
+      margin-bottom: 10px;
+    }
+    .player {
+      background: #ffffff;
+      border: 2px solid #ff69b4;
+      border-radius: 14px;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h1>SoundWave</h1>
+
+  <h2>Папки</h2>
+  <div class="row">
+    <button id="folder-all" class="active" onclick="setFolder('all')">Все треки</button>
+    <button id="folder-aziza" onclick="setFolder('aziza')">Aziza's Playlist</button>
+  </div>
+
+  <h2>Треки</h2>
+  <div id="tracks" class="tracks"></div>
+
+  <div class="player">
+    <div id="nowPlaying">Сейчас играет: ничего не выбрано</div>
+    <br />
+    <div class="row" style="margin-bottom: 0;">
+      <button class="play-btn" onclick="prevTrack()">⏮ Назад</button>
+      <button id="toggleBtn" class="play-btn" onclick="togglePlay()">▶ Играть</button>
+      <button class="play-btn" onclick="nextTrack()">⏭ Далее</button>
+    </div>
+  </div>
+
+  <script>
+    const songs = [
+      { title: "Neon Horizon", artist: "SynthPulse", folder: "all", freq: 261.63 },
+      { title: "Rainy Window", artist: "MellowMind", folder: "all", freq: 293.66 },
+      { title: "Golden Hour", artist: "The Sunsets", folder: "all", freq: 329.63 },
+      { title: "Paper Airplanes", artist: "Coastline", folder: "all", freq: 349.23 },
+      { title: "Summertime Sadness", artist: "Lana Del Rey", folder: "aziza", freq: 220.00 },
+      { title: "Young and Beautiful", artist: "Lana Del Rey", folder: "aziza", freq: 246.94 },
+      { title: "505", artist: "Arctic Monkeys", folder: "aziza", freq: 392.00 },
+      { title: "Do I Wanna Know?", artist: "Arctic Monkeys", folder: "aziza", freq: 196.00 },
+      { title: "Swim", artist: "Chase Atlantic", folder: "aziza", freq: 311.13 },
+      { title: "Into It", artist: "Chase Atlantic", folder: "aziza", freq: 369.99 },
+      { title: "Blinding Lights", artist: "The Weeknd", folder: "aziza", freq: 440.00 },
+      { title: "Starboy", artist: "The Weeknd", folder: "aziza", freq: 277.18 }
+    ];
+
+    let currentFolder = "all";
+    let currentIndex = 0;
+    let playing = false;
+    let ctx = null;
+    let osc = null;
+    let gain = null;
+
+    function startSound(freq) {
+      stopSound();
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!ctx) ctx = new AudioCtx();
+        if (ctx.state === "suspended") ctx.resume();
+
+        osc = ctx.createOscillator();
+        gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+      } catch (e) {}
+    }
+
+    function stopSound() {
+      try {
+        if (osc) {
+          osc.stop();
+          osc.disconnect();
+          osc = null;
+        }
+      } catch (e) {}
+    }
+
+    function setFolder(folder) {
+      currentFolder = folder;
+      document.getElementById("folder-all").classList.toggle("active", folder === "all");
+      document.getElementById("folder-aziza").classList.toggle("active", folder === "aziza");
+      renderSongs();
+    }
+
+    function getFilteredSongs() {
+      if (currentFolder === "all") return songs;
+      return songs.filter(s => s.folder === currentFolder);
+    }
+
+    function playByIndex(idx) {
+      const list = getFilteredSongs();
+      if (!list.length) return;
+      currentIndex = ((idx % list.length) + list.length) % list.length;
+      const song = list[currentIndex];
+      playing = true;
+      document.getElementById("nowPlaying").textContent =
+        "Сейчас играет: " + song.title + " — " + song.artist;
+      document.getElementById("toggleBtn").textContent = "⏸ Пауза";
+      startSound(song.freq);
+    }
+
+    function togglePlay() {
+      const list = getFilteredSongs();
+      if (!list.length) return;
+      if (!playing) {
+        playByIndex(currentIndex);
+      } else {
+        playing = false;
+        stopSound();
+        document.getElementById("toggleBtn").textContent = "▶ Играть";
+      }
+    }
+
+    function nextTrack() {
+      playByIndex(currentIndex + 1);
+    }
+
+    function prevTrack() {
+      playByIndex(currentIndex - 1);
+    }
+
+    function renderSongs() {
+      const box = document.getElementById("tracks");
+      box.innerHTML = "";
+      const list = getFilteredSongs();
+      list.forEach((song, idx) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="title">${song.title}</div>
+          <div class="artist">${song.artist}</div>
+          <button class="play-btn" onclick="playByIndex(${idx})">▶ Включить</button>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    renderSongs();
+  </script>
+</body>
+</html>
